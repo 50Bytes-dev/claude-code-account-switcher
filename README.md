@@ -93,15 +93,27 @@ The active account is shown in the session **status line** for the whole session
 
 ## Usage percentages
 
-Claude Code exposes subscription rate-limit data to status-line commands after a successful API response. Wrapper-launched sessions cache those values locally without making extra requests.
+The switcher caches each account's 5-hour and 7-day rate-limit usage from every session it launches, without extra requests:
 
-The account manager displays cached values like:
+- **Terminal sessions** — Claude Code passes rate limits to the status-line command after each API response.
+- **Claude Agent SDK clients** (T3 Code, custom SDK apps, anything that runs Claude Code with `--output-format stream-json`) — the status line never runs headlessly, so the launcher runs `claude` as a child and relays its stdout byte-for-byte while picking out the `rate_limit_event` lines Claude Code emits after each response. stdin and stderr are inherited directly, signals are forwarded, and the exit status is mirrored, so the client needs no changes — just point it at the account's command (set the client's Claude executable path to `claude-<suffix>`, e.g. `~/.local/bin/claude-gmail`). Set `CLAUDE_SUBSCRIPTION_USAGE_TAP=0` to fall back to a plain `exec`.
 
-```text
-5h 24% · 7d 41% used
+Show the cached values:
+
+```sh
+claude-accounts usage
 ```
 
-New accounts show `usage pending` until their first normal Claude response. Cached values may be stale until that account is used again.
+```text
+ACCOUNT  COMMAND       5-HOUR              7-DAY                 UPDATED   SOURCE
+Gmail    claude-gmail  12% (resets 4h19m)  3% (resets 5d22h)     2m ago    sdk
+Naver    claude-naver  —                   97% ⚠ (resets 4d18h)  just now  probe
+```
+
+- `--json` prints the same data for scripts and dashboards (`used_percentage`, `resets_at`, `status`, `limited`, `updated_at`, `source` per account).
+- `--refresh` (`-r`) queries the API right now for the selected accounts (`claude-accounts usage -r naver`). It sends a 1-token request per account and reads the rate-limit response headers, so it consumes a negligible amount of quota — but on an idle account it can start a new 5-hour window, which is why it only runs when asked.
+
+The account manager and `claude-accounts list` show a one-line summary such as `5h 24% · 7d 41% used · 3m ago`. A window whose reset time has passed is shown as `0%`. New accounts show `usage pending` until their first session or refresh. When launching an account last seen at 85% or more of either window, the launcher prints a note to stderr.
 
 ## Diagnostics
 
@@ -109,7 +121,7 @@ New accounts show `usage pending` until their first normal Claude response. Cach
 claude-accounts doctor
 ```
 
-`doctor` checks each account's stored token and reports when two accounts resolve to the **same** subscription — either an identical token or an identical usage fingerprint — which is the symptom of a token generated under the wrong account. Launch an account first to refresh its cached usage, then re-run.
+`doctor` checks each account's stored token and reports when two accounts resolve to the **same** subscription — either an identical token or an identical usage fingerprint — which is the symptom of a token generated under the wrong account. Use an account (or run `claude-accounts usage --refresh`) to update its cached usage, then re-run.
 
 ## Token handling and security
 
@@ -128,7 +140,7 @@ claude-accounts doctor
 | A writable directory on `PATH` | `claude-accounts` binary and per-account `claude-<suffix>` launchers |
 | `~/.config/claude-subscriptions/accounts.tsv` | Display names, command suffixes, and credential-store keys; no tokens |
 | `~/.config/claude-subscriptions/configs/<suffix>/` | Per-account `CLAUDE_CONFIG_DIR` (shared symlinks + an `oauthAccount`-stripped `.claude.json`) |
-| `~/.config/claude-subscriptions/usage/` | Cached rate-limit percentages |
+| `~/.config/claude-subscriptions/usage/` | Cached rate-limit snapshots (`<suffix>.json`: 5-hour / 7-day usage, reset times, source, update time) |
 | macOS Keychain, or `~/.config/claude-subscriptions/tokens.json` (Linux/Windows) | OAuth tokens |
 
 ## Update
@@ -161,7 +173,7 @@ Earlier releases (up to `v0.3.0`) shipped a macOS-only Zsh implementation instal
 
 ## Limitations
 
-- Usage values are cached and only update after a normal API response.
+- Cached usage only updates when the account is used through the switcher or refreshed with `claude-accounts usage --refresh`; usage from other devices or claude.ai shows up on the next update.
 - Long-lived setup tokens cannot establish Claude Remote Control sessions.
 - Claude Code does not currently provide a supported multi-profile `/login` interface.
 - Inference-only setup tokens do not expose their account email through Claude's OAuth profile endpoint, so account identity must be established during browser authorization. Use **Edit** to set a display name (an email, for example) as the clearest identifier.

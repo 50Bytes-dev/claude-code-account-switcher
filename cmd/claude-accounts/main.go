@@ -16,6 +16,7 @@ import (
 	"github.com/leegunwoo98/claude-code-account-switcher/internal/registry"
 	"github.com/leegunwoo98/claude-code-account-switcher/internal/statusline"
 	"github.com/leegunwoo98/claude-code-account-switcher/internal/usage"
+	"github.com/leegunwoo98/claude-code-account-switcher/internal/usagecmd"
 )
 
 func main() {
@@ -32,6 +33,10 @@ func main() {
 		switch args[0] {
 		case "statusline":
 			statusline.Run() // invoked by Claude Code as the status-line command
+		case "usage":
+			if err := usagecmd.Run(args[1:]); err != nil {
+				fail(err)
+			}
 		case "doctor":
 			if err := doctor.Run(); err != nil {
 				fail(err)
@@ -102,12 +107,15 @@ func list() {
 func printHelp() {
 	fmt.Print(`usage: claude-accounts [command]
 
-  (no command)    list configured subscriptions
+  (no command)    open the interactive account manager
   list            list configured subscriptions
   add             register a new subscription (runs claude setup-token)
   refresh <slug>  replace a subscription's token
   remove <slug>   delete a subscription and its token
   launch <slug>   launch Claude as that subscription
+  usage [-r] [--json] [slug...]
+                  show 5-hour / 7-day usage per subscription
+                  (-r/--refresh queries the API now)
   doctor          check tokens, isolation, and same-account collisions
 
 Each configured subscription also dispatches as claude-<slug>.

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Capture usage from Claude Agent SDK clients (T3 Code and others) with no
+  client changes. When launched with `--output-format stream-json`, the launcher
+  runs `claude` as a child, relays stdout verbatim and caches the
+  `rate_limit_event` lines (5-hour and 7-day utilization and reset times).
+  stdin/stderr are inherited, signals forwarded, the exit status mirrored. Opt
+  out with `CLAUDE_SUBSCRIPTION_USAGE_TAP=0`.
+- Add `claude-accounts usage [--refresh] [--json] [slug...]`: a per-account
+  table or JSON of cached usage; `--refresh` probes the API with a 1-token
+  request and reads the rate-limit headers.
+- Usage snapshots now record their source and update time, display their age,
+  treat windows past their reset time as 0%, flag reached limits, and are
+  written atomically so concurrent sessions of one account cannot collide.
+- The launch-time near-limit note now covers the 7-day window too.
+
 ## 1.0.0 - 2026-06-29
 
 - Rewrite the tool as a single cross-platform Go binary that runs on macOS,

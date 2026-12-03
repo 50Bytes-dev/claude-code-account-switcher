@@ -47,8 +47,8 @@ func Launch(acct registry.Account, args []string) error {
 		configDir = ""
 	}
 
-	if pct, ok := usage.FiveHourNearLimit(acct.Slug, 85, time.Now().Unix()); ok {
-		fmt.Fprintf(os.Stderr, "Note: this subscription was at %.0f%% of its 5-hour limit a moment ago.\n", pct)
+	if name, pct, ok := usage.NearLimit(acct.Slug, 85, time.Now().Unix()); ok {
+		fmt.Fprintf(os.Stderr, "Note: this subscription was at %.0f%% of its %s limit when last seen.\n", pct, name)
 	}
 
 	bin := claudePath()
@@ -65,7 +65,13 @@ func Launch(acct registry.Account, args []string) error {
 	argv = append(argv, args...)
 
 	fmt.Fprintf(os.Stderr, "Starting Claude with subscription: %s\n", acct.Label)
-	return execClaude(bin, argv, buildEnv(token, acct, configDir))
+	env := buildEnv(token, acct, configDir)
+	// Headless SDK sessions never run the status line; tap their stream-json
+	// output for rate-limit events instead (see tap.go).
+	if tapEnabled(args) {
+		return execTapped(bin, argv, env, acct.Slug)
+	}
+	return execClaude(bin, argv, env)
 }
 
 func buildEnv(token string, acct registry.Account, configDir string) []string {

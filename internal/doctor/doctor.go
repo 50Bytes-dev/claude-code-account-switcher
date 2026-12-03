@@ -82,8 +82,9 @@ func Run() error {
 		fmt.Println("✓ No problems detected.")
 	}
 	fmt.Println()
-	fmt.Println("Usage reflects each account's last launch — launch one, then re-run")
-	fmt.Println("'claude-accounts doctor'. Two accounts with identical usage are billing")
-	fmt.Println("the same subscription.")
+	fmt.Println("Usage reflects each account's last session (terminal or SDK client such")
+	fmt.Println("as T3 Code). Run 'claude-accounts usage --refresh' for fresh values, then")
+	fmt.Println("re-run 'claude-accounts doctor'. Two accounts with identical usage are")
+	fmt.Println("billing the same subscription.")
 	return nil
 }

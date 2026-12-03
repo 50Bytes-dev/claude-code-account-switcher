@@ -9,10 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/leegunwoo98/claude-code-account-switcher/internal/paths"
+	"github.com/leegunwoo98/claude-code-account-switcher/internal/usage"
 )
 
 type window struct {
@@ -61,26 +60,11 @@ func Run() {
 	fmt.Print(out)
 }
 
-// cacheUsage extracts rate_limits from the payload and writes the per-account
-// usage snapshot read by doctor/list.
+// cacheUsage stores the payload's rate limits as the account's usage snapshot,
+// read by list / usage / doctor.
 func cacheUsage(slug string, data []byte) {
-	var raw struct {
-		RateLimits json.RawMessage `json:"rate_limits"`
-	}
-	if json.Unmarshal(data, &raw) != nil || len(raw.RateLimits) == 0 {
-		return
-	}
-	body, err := json.Marshal(raw)
-	if err != nil {
-		return
-	}
-	dir := paths.UsageDir()
-	if os.MkdirAll(dir, 0o700) != nil {
-		return
-	}
-	tmp := filepath.Join(dir, slug+".json.tmp")
-	if os.WriteFile(tmp, body, 0o600) == nil {
-		_ = os.Rename(tmp, filepath.Join(dir, slug+".json"))
+	if snap, ok := usage.ParseStatusLine(data); ok {
+		_ = usage.Merge(slug, snap)
 	}
 }
 
